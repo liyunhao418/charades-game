@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>超級比一比抽題器</title>
+  <style>
+    body {
+      font-family: "Microsoft JhengHei", sans-serif;
+      background-color: #1a1a2e;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      user-select: none;
+    }
+    #status {
+      font-size: 1.5rem;
+      color: #a0a0c0;
+      margin-bottom: 15px;
+    }
+    #display {
+      font-size: 5.5rem;
+      font-weight: bold;
+      color: #e94560;
+      background: #16213e;
+      border: 6px solid #0f3460;
+      border-radius: 24px;
+      padding: 50px 60px;
+      margin-bottom: 40px;
+      width: 75vw;
+      max-width: 900px;
+      min-height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      word-break: break-word;
+    }
+    .btn-group {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      font-size: 1.8rem;
+      padding: 16px 38px;
+      border: none;
+      border-radius: 50px;
+      background-color: #0f3460;
+      color: white;
+      cursor: pointer;
+      transition: transform 0.1s, background-color 0.2s;
+    }
+    button:hover { background-color: #e94560; transform: scale(1.05); }
+    button:active { transform: scale(0.95); }
+    #btn-toggle { background-color: #533483; }
+    #btn-add { background-color: #16a085; font-size: 1.5rem; padding: 16px 28px; }
+    #btn-reset { background-color: #444; font-size: 1.5rem; padding: 16px 28px; }
+    #history {
+      margin-top: 30px;
+      font-size: 1.2rem;
+      color: #a0a0c0;
+      max-width: 85%;
+      text-align: center;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="status">剩餘題數：<span id="count">0</span> 題</div>
+  <div id="display">準備好就抽題！</div>
+
+  <div class="btn-group">
+    <button onclick="drawTopic()">抽下一題</button>
+    <button id="btn-toggle" onclick="toggleHide()">隱藏題目</button>
+    <button id="btn-add" onclick="addTopics()">＋ 臨時加題</button>
+    <button id="btn-reset" onclick="resetTopics()">重置題庫</button>
+  </div>
+
+  <div id="history">已出過：無</div>
+
+  <script>
+    // ==========================================
+    // 【你可以修改的參數都在這裡！】
+    // ==========================================
+    const 原始題庫 = [
+      "地理老師",
+      "打排球",
+      "搭捷運",
+      "被老師抓到滑手機",
+      "游泳",
+      "喝珍奶",
+      "拍蚊子",
+      "騎YouBike",
+      "自拍",
+      "英文老師",
+      "打噴嚏",
+      "跳繩",
+      "吃泡麵",
+      "遲到狂奔",
+      "舉重",
+      "彈吉他",
+      "抓癢",
+      "戴隱形眼鏡"
+    ];
+    const 不重複抽取 = true; // true = 不重複 / false = 可重複
+    const 滾動時間 = 800;    // 毫秒（0 = 秒出題）
+    const 滾動速度 = 50;     // 數字越小跳越快
+
+    // ==========================================
+    // 【以下程式邏輯不用動】
+    // ==========================================
+    let 剩餘題庫 = [...原始題庫];
+    let 已出過 = [];
+    let currentTopic = "";
+    let isDrawing = false;
+    let isHidden = false;
+
+    const display = document.getElementById('display');
+    const historyDiv = document.getElementById('history');
+    const countSpan = document.getElementById('count');
+    const btnToggle = document.getElementById('btn-toggle');
+
+    countSpan.innerText = 剩餘題庫.length;
+
+    function updateFontSize(text) {
+      if (text.length <= 4) display.style.fontSize = "6.5rem";
+      else if (text.length <= 8) display.style.fontSize = "4.8rem";
+      else display.style.fontSize = "3.2rem";
+    }
+
+    function drawTopic() {
+      if (isDrawing) return;
+      if (剩餘題庫.length === 0) {
+        display.innerText = "題庫全出完了！";
+        display.style.fontSize = "4rem";
+        display.style.color = "#e94560";
+        return;
+      }
+
+      isDrawing = true;
+      isHidden = false;
+      btnToggle.innerText = "隱藏題目";
+      display.style.color = "#ffffff";
+
+      const pickWinner = () => {
+        const finalIndex = Math.floor(Math.random() * 剩餘題庫.length);
+        currentTopic = 剩餘題庫[finalIndex];
+        updateFontSize(currentTopic);
+        display.innerText = currentTopic;
+        display.style.color = "#ffd700";
+
+        if (不重複抽取) {
+          剩餘題庫.splice(finalIndex, 1);
+          已出過.push(currentTopic);
+          countSpan.innerText = 剩餘題庫.length;
+          historyDiv.innerText = "已出過：" + 已出過.join("、");
+        }
+        isDrawing = false;
+      };
+
+      if (滾動時間 <= 0) {
+        pickWinner();
+        return;
+      }
+
+      const timer = setInterval(() => {
+        const tempIndex = Math.floor(Math.random() * 剩餘題庫.length);
+        const tempText = 剩餘題庫[tempIndex];
+        updateFontSize(tempText);
+        display.innerText = tempText;
+      }, 滾動速度);
+
+      setTimeout(() => {
+        clearInterval(timer);
+        pickWinner();
+      }, 滾動時間);
+    }
+
+    function toggleHide() {
+      if (isDrawing || !currentTopic) return;
+      isHidden = !isHidden;
+      if (isHidden) {
+        display.innerText = "？？？";
+        display.style.fontSize = "6rem";
+        display.style.color = "#a0a0c0";
+        btnToggle.innerText = "顯示題目";
+      } else {
+        updateFontSize(currentTopic);
+        display.innerText = currentTopic;
+        display.style.color = "#ffd700";
+        btnToggle.innerText = "隱藏題目";
+      }
+    }
+
+    function addTopics() {
+      if (isDrawing) return;
+      const input = prompt("輸入想臨時新增的題目（多題可用「,」或「、」隔開）：");
+      if (!input) return;
+
+      const newItems = input
+        .split(/[,，、]/)
+        .map(item => item.trim())
+        .filter(item => item.length > 0);
+
+      if (newItems.length > 0) {
+        剩餘題庫.push(...newItems);
+        countSpan.innerText = 剩餘題庫.length;
+        alert(`已新增 ${newItems.length} 題：\n${newItems.join("、")}`);
+      }
+    }
+
+    function resetTopics() {
+      if (isDrawing) return;
+      剩餘題庫 = [...原始題庫];
+      已出過 = [];
+      currentTopic = "";
+      isHidden = false;
+      btnToggle.innerText = "隱藏題目";
+      countSpan.innerText = 剩餘題庫.length;
+      display.innerText = "已重置，準備好抽題！";
+      display.style.fontSize = "4rem";
+      display.style.color = "#e94560";
+      historyDiv.innerText = "已出過：無";
+    }
+  </script>
+</body>
+</html>
